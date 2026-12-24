@@ -34,7 +34,8 @@ export class CodexServerRequests {
     {
       threadId: JsonValue | undefined;
       controller: AbortController;
-      toolRequest: ServerRequest | undefined;
+      toolCall: ReturnType<typeof readCodexDynamicToolCallParams>;
+      conflict: boolean;
     }
   >();
 
@@ -72,26 +73,36 @@ export class CodexServerRequests {
     }
     const dynamicTool = request.method === "item/tool/call";
     const previous = this.active.get(request.id);
-    if (dynamicTool && isDeepStrictEqual(previous?.toolRequest, request)) {
+    const toolCall = dynamicTool ? readCodexDynamicToolCallParams(request.params) : undefined;
+    if (
+      previous?.toolCall &&
+      toolCall &&
+      previous.toolCall.threadId === toolCall.threadId &&
+      previous.toolCall.turnId === toolCall.turnId &&
+      previous.toolCall.callId === toolCall.callId
+    ) {
+      if (!previous.conflict && !isDeepStrictEqual(previous.toolCall, toolCall)) {
+        previous.conflict = true;
+        this.respond({ id: request.id, result: conflictingToolCallResponse() });
+      }
       return;
     }
     const controller = new AbortController();
     const entry = {
       threadId: isJsonObject(request.params) ? request.params.threadId : undefined,
       controller,
-      toolRequest: dynamicTool ? request : undefined,
+      toolCall,
+      conflict: false,
     };
     this.active.set(request.id, entry);
-    if (previous?.toolRequest) {
+    if (previous?.toolCall) {
       previous.controller.abort(new CodexServerRequestResolvedError());
     }
     const deadline = createDeferred<JsonValue | undefined>();
     const onAbort = () => deadline.resolve(undefined);
     controller.signal.addEventListener("abort", onAbort, { once: true });
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    let timeoutMs = resolveDynamicToolServerRequestTimeoutMs(
-      readCodexDynamicToolCallParams(request.params),
-    );
+    let timeoutMs = resolveDynamicToolServerRequestTimeoutMs(toolCall);
     let settled = false;
     let executionTimeoutResolved = false;
     const armTimeout = () => {
@@ -154,14 +165,14 @@ export class CodexServerRequests {
           ? this.refreshWork.track(run)
           : run();
       const result = await Promise.race([work, deadline.promise]);
-      if (this.active.get(request.id) === entry) {
+      if (!entry.conflict && this.active.get(request.id) === entry) {
         this.respond({
           id: request.id,
           result: result === undefined ? defaultServerRequestResponse(request) : result,
         });
       }
     } catch (error) {
-      if (this.active.get(request.id) === entry) {
+      if (!entry.conflict && this.active.get(request.id) === entry) {
         embeddedAgentLog.warn("codex app-server server request handler failed", {
           id: request.id,
           method: request.method,
@@ -207,6 +218,12 @@ function defaultServerRequestResponse(request: ServerRequest): JsonValue {
     });
   }
   return {};
+}
+
+export function conflictingToolCallResponse(): JsonValue {
+  return failedToolResponse(
+    "Conflicting dynamic tool call. Use a new call ID for a different tool or arguments.",
+  );
 }
 
 function failedToolResponse(text: string): JsonValue {

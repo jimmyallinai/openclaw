@@ -583,8 +583,7 @@ export async function prepareCodexAttemptTurnRequest(
         const verified = sharedRecordingAccount ? await verifyAccount() : undefined;
         const destination =
           verified?.account ??
-          account ??
-          (readCodexAccessProgramCatalog(turnClient) ? await readAccount() : undefined);
+          (account || readCodexAccessProgramCatalog(turnClient) ? await readAccount() : undefined);
         const key = keyForAccount(destination);
         const selection = verified ? await resolveRecordingModel(key) : recordingModel;
         assertTurnCurrent();

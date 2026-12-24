@@ -7,7 +7,6 @@ export async function classifyReadAttachment(buffer: Buffer) {
       : await classifyAttachmentBytes({ buffer });
   if (
     attachment.class === "audio" &&
-    attachment.mime !== "audio/wav" &&
     (buffer[0] ?? 0) < 128 &&
     !buffer.subarray(0, 512).some((byte) => byte < 32 && byte !== 9 && byte !== 10 && byte !== 13)
   ) {
@@ -21,10 +20,18 @@ function hasWaveData(buffer: Buffer) {
   if (end > buffer.length) {
     return false;
   }
+  let blockAlign = 0;
   for (let offset = 12; offset + 8 <= end;) {
     const size = buffer.readUInt32LE(offset + 4);
-    if (buffer.toString("latin1", offset, offset + 4) === "data") {
-      return size > 0 && offset + 8 + size <= end;
+    const chunk = buffer.toString("latin1", offset, offset + 4);
+    if (offset + 8 + size > end) {
+      return false;
+    }
+    if (chunk === "fmt " && size >= 16) {
+      blockAlign = buffer.readUInt16LE(offset + 20);
+    }
+    if (chunk === "data") {
+      return blockAlign > 0 && size >= blockAlign;
     }
     offset += 8 + size + (size & 1);
   }

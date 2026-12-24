@@ -78,20 +78,22 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
       }
       const audio = {
         type: "inputAudio" as const,
-        audioUrl: `data:${clip.mimeType};base64,${clip.data.toString("base64")}`,
+        audioUrl: `data:${clip.mimeType};base64,`,
       };
       if (
         frame?.maxFrameBytes &&
-        encodeCodexFrame(
-          { id: frame.id, result: readAudioReply(response, audio) },
-          frame.maxFrameBytes,
-        ) === undefined
+        Buffer.byteLength(
+          encodeCodexFrame({ id: frame.id, result: readAudioReply(response, audio) }),
+        ) +
+          4 * Math.ceil(clip.data.length / 3) >
+          frame.maxFrameBytes
       ) {
         return {
           type: "inputText",
           text: "Audio omitted: recording exceeds the transport frame limit. Read a shorter clip.",
         };
       }
+      audio.audioUrl += clip.data.toString("base64");
       remaining -= clip.data.length;
       return audio;
     },

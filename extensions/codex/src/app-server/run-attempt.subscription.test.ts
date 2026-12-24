@@ -593,6 +593,7 @@ it.each([
   "read-selected-other",
   "read-owned-catalog-other",
   "read-owned-catalog-approved",
+  "read-owned-selected-catalog-approved",
   "read-frame-limit",
   "read-switched",
   "ultrafast-read",
@@ -676,7 +677,9 @@ it.each([
     params.fastMode = "ultrafast";
   }
   const catalog = scenario.startsWith("catalog-");
-  if (catalog || scenario === "read-selected-other") {
+  const ownedSwitch = scenario === "read-owned-selected-catalog-approved";
+  const selectedRead = scenario === "read-selected-other" || ownedSwitch;
+  if (catalog || selectedRead) {
     params.cyberAccessProgram = "daybreak_blue";
   }
   const resumeCatalog = scenario.startsWith("resume-catalog-");
@@ -742,10 +745,7 @@ it.each([
           return turnStartResult("turn-1");
         }
       }
-      if (
-        (catalog || scenario === "read-selected-other" || ultrafast || resumeCatalog) &&
-        method === "model/list"
-      ) {
+      if ((catalog || selectedRead || ultrafast || resumeCatalog) && method === "model/list") {
         const row = (audio: boolean) => ({
           ...createModelFixture(params.modelId, audio ? ["text", "audio"] : ["text"]),
           ...(ultrafast
@@ -757,7 +757,7 @@ it.each([
           data:
             scenario === "catalog-duplicate"
               ? [row(true), row(false)]
-              : [row(scenario.endsWith("-audio"))],
+              : [row(scenario.endsWith("-audio") || ownedSwitch)],
           nextCursor: null,
         };
       }
@@ -793,8 +793,7 @@ it.each([
               : "approved-user",
         workspaceRouting: observed
           ? {
-              chatgptAccountId:
-                scenario === "read-selected-other" && reads === 1 ? "other" : observed,
+              chatgptAccountId: selectedRead && reads === 1 ? "other" : observed,
             }
           : null,
       };
@@ -848,6 +847,13 @@ it.each([
   await Promise.race([run.catch(() => undefined), harness.waitForMethod("turn/start")]);
   const turns = harness.requests.filter(({ method }) => method === "turn/start");
   if (localRead) {
+    await run.waitForTurnAccepted();
+    if (ownedSwitch) {
+      await harness.notify({
+        method: "account/updated",
+        params: { authMode: "chatgpt", planType: "plus" },
+      });
+    }
     if (scenario.includes("-catalog-")) {
       rememberCodexAccessProgramCatalog(harness.client, {
         ...startCodexModelListing(),

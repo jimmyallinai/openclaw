@@ -74,10 +74,17 @@ export function createCodexAttemptTurnState(resources: StartedCodexAttemptResour
   const { promise: completion, resolve: resolveCompletion } = createDeferred<void>();
   const settlementExpired = createDeferred<void>();
   const pendingOpenClawDynamicToolCompletionIds = new Set<string>();
-  const openClawDynamicToolExecutions = createAgentHarnessToolExecutionRegistry<
+  const executions = createAgentHarnessToolExecutionRegistry<
     Pick<CodexDynamicToolCallParams, "threadId" | "turnId" | "callId">,
-    CodexDynamicToolRuntimeResponse
+    { call: CodexDynamicToolCallParams; response: CodexDynamicToolRuntimeResponse }
   >((call) => [call.threadId, call.turnId, call.callId]);
+  const openClawDynamicToolExecutions = {
+    claim: executions.claim.bind(executions),
+    getReplay: executions.get.bind(executions),
+    get(call: Parameters<typeof executions.get>[0]) {
+      return executions.get(call)?.then(({ response }) => response);
+    },
+  };
   const activeTurnItemIds = new Set<string>();
   const turnIdRef: { current?: string } = {};
   const userInputBridgeRef: { current?: ReturnType<typeof createCodexUserInputBridge> } = {};

@@ -16,11 +16,11 @@ afterEach(() => {
 
 describe("Codex inbound request lifetime", () => {
   it.each([
-    { path: "clip.wav", calls: 1, reply: "inputAudio" },
-    { path: "other.wav", calls: 2, reply: "inputText" },
+    { callId: "call-1", calls: 1, reply: "inputAudio" },
+    { callId: "call-2", calls: 2, reply: "inputText" },
   ])(
-    "sends one $reply reply when a pending request id repeats with $path",
-    async ({ path, calls, reply }) => {
+    "sends one $reply reply when a pending request id repeats with $callId",
+    async ({ callId, calls, reply }) => {
       const harness = createClientHarness();
       clients.push(harness.client);
       const audio = { type: "inputAudio", audioUrl: "data:audio/wav;base64,AAAA" };
@@ -30,17 +30,17 @@ describe("Codex inbound request lifetime", () => {
         .mockReturnValueOnce({ success: true, contentItems: [audio] })
         .mockReturnValue({ success: true, contentItems: [text] });
       harness.client.addRequestHandler(handler);
-      for (const file of ["clip.wav", path]) {
+      for (const id of ["call-1", callId]) {
         harness.send({
           id: 7,
           method: "item/tool/call",
           params: {
             threadId: "thread-1",
             turnId: "turn-1",
-            callId: "call-1",
+            callId: id,
             namespace: null,
             tool: "read",
-            arguments: { path: file },
+            arguments: { path: "clip.wav" },
           },
         });
       }

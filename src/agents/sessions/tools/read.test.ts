@@ -210,6 +210,10 @@ console.log("headless-read-ok");`,
         "524946463000000057415645666d74201000000001000100401f0000803e0000020010006661637404000000010000006461746100000000",
         "hex",
       ),
+      Buffer.from(
+        "524946463200000057415645666d74201000000001000100401f0000803e00000200100066616374040000000100000064617461010000000000",
+        "hex",
+      ),
       Buffer.from("Creative Voice File\x1a\x1a\x00"),
       Buffer.from("Extended Module: track\x00"),
       streaming,
@@ -235,12 +239,16 @@ console.log("headless-read-ok");`,
     );
   });
 
-  it.each(["ID3 tags", "caffeine", "fLaC files", "FORM data", "MAC address"])(
-    "reads %s prose as text",
-    async (text) => {
-      await expectReadText(memoryRead(text), { path: "clip.mp3" }, text);
-    },
-  );
+  it.each([
+    "ID3 tags",
+    "caffeine",
+    "fLaC files",
+    "FORM data",
+    "MAC address",
+    "RIFF abcWAVE is a file format.",
+  ])("reads %s prose as text", async (text) => {
+    await expectReadText(memoryRead(text), { path: "clip.mp3" }, text);
+  });
 
   it("reads managed inbound media refs as image files", async () => {
     const stateDir = tempDirs.make("openclaw-read-media-");

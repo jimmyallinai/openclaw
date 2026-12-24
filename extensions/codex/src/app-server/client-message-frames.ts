@@ -2,12 +2,12 @@ import { embeddedAgentLog } from "openclaw/plugin-sdk/agent-harness-registration
 import type { RpcRequest, RpcResponse } from "./protocol.js";
 import type { CodexAppServerTransport } from "./transport.js";
 
-export function encodeCodexFrame(message: RpcRequest | RpcResponse, maxFrameBytes?: number) {
-  const frame =
+export function encodeCodexFrame(message: RpcRequest | RpcResponse) {
+  return (
     JSON.stringify(message, (_key, value) =>
       typeof value === "string" ? value.replace(UNPAIRED_SURROGATE_RE, "") : value,
-    ) ?? "null";
-  return maxFrameBytes && Buffer.byteLength(frame) > maxFrameBytes ? undefined : frame;
+    ) ?? "null"
+  );
 }
 
 export function createCodexAppServerMessageWriter(options: {
@@ -26,8 +26,8 @@ export function createCodexAppServerMessageWriter(options: {
     const child = options.getTransport();
     const id = "id" in message ? message.id : undefined;
     const method = "method" in message ? message.method : undefined;
-    const frame = encodeCodexFrame(message, child.maxFrameBytes);
-    if (frame === undefined) {
+    const frame = encodeCodexFrame(message);
+    if (child.maxFrameBytes && Buffer.byteLength(frame) > child.maxFrameBytes) {
       throw new Error(
         "Codex request exceeds the transport frame limit; reduce attached images or context.",
       );
