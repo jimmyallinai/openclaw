@@ -593,6 +593,11 @@ export async function prepareCodexAttemptTurnRequest(
         const key = keyForAccount(destination);
         const selection = verified ? await resolveRecordingModel(key, signal) : recordingModel;
         assertTurnCurrent();
+        if (!verified && recordingRevision !== turnClient.getModelCatalogRevision()) {
+          throw codexRecordingRefusal(
+            "The recording destination changed. Check your Codex account and retry.",
+          );
+        }
         verified?.assertCurrent();
         checkDestination(selection, key);
       });

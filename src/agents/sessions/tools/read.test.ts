@@ -241,6 +241,7 @@ console.log("headless-read-ok");`,
 
   it.each([
     "ID3 tags",
+    "ID3 tags\fnext page",
     "caffeine",
     "fLaC files",
     "FORM data",

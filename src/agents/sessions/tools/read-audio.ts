@@ -1,10 +1,20 @@
 import { classifyAttachmentBytes } from "@openclaw/media-core/attachment-classify";
 
 export async function classifyReadAttachment(buffer: Buffer) {
-  const attachment =
-    buffer.toString("latin1", 0, 3) === "ID3"
-      ? ({ class: "audio", mime: "audio/mpeg" } as const)
-      : await classifyAttachmentBytes({ buffer });
+  if (buffer.toString("latin1", 0, 3) === "ID3") {
+    const version = buffer[3] ?? 0;
+    if (
+      buffer.length < 10 ||
+      version < 2 ||
+      version > 4 ||
+      buffer[4] === 255 ||
+      buffer.subarray(6, 10).some((byte) => byte >= 128)
+    ) {
+      return undefined;
+    }
+    return { class: "audio", mime: "audio/mpeg" } as const;
+  }
+  const attachment = await classifyAttachmentBytes({ buffer });
   if (
     attachment.class === "audio" &&
     (buffer[0] ?? 0) < 128 &&

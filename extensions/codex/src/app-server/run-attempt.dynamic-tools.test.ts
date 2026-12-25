@@ -40,7 +40,6 @@ import {
   tempDir,
   threadStartResult,
 } from "./run-attempt-test-harness.js";
-import { CodexServerRequests } from "./server-requests.js";
 
 function callTool(
   harness: ReturnType<typeof createStartedThreadHarness>,
@@ -124,43 +123,6 @@ function observeDiagnostics() {
 setupRunAttemptTestHooks();
 
 describe("runCodexAppServerAttempt dynamic tools", () => {
-  it("rejects conflicting tool arguments without cancelling or repeating the original call", async () => {
-    const pending = pendingTool("lookup", "found");
-    pending.tool.parameters = { type: "object", properties: { path: { type: "string" } } };
-    const harness = createStartedThreadHarness();
-    const respond = vi.fn();
-    const requests = new CodexServerRequests(respond);
-    harness.client.addRequestHandler = (handler) => {
-      requests.handlers.add(handler);
-      return () => requests.handlers.delete(handler);
-    };
-    const { run } = await startTool(pending.tool, { harness });
-    await run.waitForTurnAccepted();
-    const send = (path: string) =>
-      requests.handle({
-        id: 7,
-        method: "item/tool/call",
-        params: createDynamicToolCall("lookup", { path }, "lookup-1"),
-      });
-    const original = send("clip.wav");
-    await pending.started;
-    const conflict = send("other.wav");
-    expect(pending.signal()?.aborted).toBe(false);
-    pending.finish();
-    await Promise.all([original, conflict]);
-    const rejection = {
-      id: 7,
-      result: toolResponse(expect.stringContaining("Conflicting"), false),
-    };
-    expect(respond).toHaveBeenCalledExactlyOnceWith(rejection);
-    await send("other.wav");
-    expect(respond).toHaveBeenNthCalledWith(2, rejection);
-    await send("clip.wav");
-    expect(respond).toHaveBeenLastCalledWith({ id: 7, result: toolResponse("found") });
-    expect(pending.tool.execute).toHaveBeenCalledTimes(1);
-    await completeRun(harness, run);
-  });
-
   it("keeps a pending tool result when Codex completes silently before the tool", async () => {
     const pending = pendingTool("lookup", "found");
     const { harness, run } = await startTool(pending.tool);

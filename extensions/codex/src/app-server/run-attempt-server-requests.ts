@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import {
   inferToolMetaFromArgs,
   projectAgentToolActivity,
@@ -28,7 +27,6 @@ import type { CodexAttemptNotificationController } from "./run-attempt-notificat
 import type { StartedCodexAttemptResources } from "./run-attempt-start.js";
 import { toTranscriptToolResult } from "./run-attempt-tools.js";
 import type { CodexAttemptTurnState } from "./run-attempt-turn-state.js";
-import { conflictingToolCallResponse } from "./server-requests.js";
 import {
   isCodexCommandBearingToolCall,
   resolveCodexToolProgressDetailMode,
@@ -177,7 +175,7 @@ export function createCodexAttemptServerRequestController(
       if (!call || call.threadId !== resourceState.thread.threadId || call.turnId !== turnId) {
         return undefined;
       }
-      const replayedExecution = openClawDynamicToolExecutions.getReplay(call);
+      const replayedExecution = openClawDynamicToolExecutions.get(call);
       if (replayedExecution) {
         if (call.tool === "autoreview") {
           setExecutionTimeoutMs?.(
@@ -189,10 +187,7 @@ export function createCodexAttemptServerRequestController(
           );
         }
         markCurrentTurnRequestProgress();
-        const { call: original, response } = await replayedExecution;
-        if (!isDeepStrictEqual(original, call)) {
-          return conflictingToolCallResponse();
-        }
+        const response = await replayedExecution;
         await settlePluginRuntimeRefresh(turnId);
         return toCodexDynamicToolProtocolResponse(response) as JsonValue;
       }
@@ -318,9 +313,9 @@ export function createCodexAttemptServerRequestController(
             toCodexDynamicToolProtocolResponse(response),
           );
           await projector?.transcriptCheckpoint.flush();
-          return { call, response };
+          return response;
         });
-        const { response } = await execution;
+        const response = await execution;
         const protocolResponse = toCodexDynamicToolProtocolResponse(response);
         if (!protocolResponse.success && toolCallOrdinal !== undefined) {
           suppressedDynamicToolOutcomeOrdinals.add(toolCallOrdinal);

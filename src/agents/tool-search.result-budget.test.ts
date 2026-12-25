@@ -218,7 +218,16 @@ it("pairs dispatched and parallel Code Mode recordings with their requested file
   await Promise.all(
     ["d’accord.wav", "other.wav"].map((path) => runtime.callValue("read", { path })),
   );
-  const content = expectDefined(runtime.drainValueDeliveryImages("parent"), "Code Mode recordings");
+  const recordings = expectDefined(
+    runtime.drainValueDeliveryImages("parent"),
+    "Code Mode recordings",
+  );
+  const { truncateToolResultMessage } =
+    await import("./embedded-agent-runner/tool-result-truncation.js");
+  const { content } = truncateToolResultMessage(
+    { content: [{ type: "text" as const, text: "x".repeat(20000) }, ...recordings] },
+    8000,
+  );
   const projected = await materializeProviderContext({
     workspaceDir: root,
     supportsNativeAudio: true,

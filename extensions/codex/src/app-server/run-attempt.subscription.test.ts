@@ -595,6 +595,7 @@ it.each([
   "read-owned-catalog-approved",
   "read-owned-selected-catalog-approved",
   "read-owned-switched",
+  "read-owned-catalog-switched",
   "read-frame-limit",
   "read-switched",
   "ultrafast-read",
@@ -766,6 +767,12 @@ it.each([
         return undefined;
       }
       reads++;
+      if (scenario === "read-owned-catalog-switched") {
+        await harness.notify({
+          method: "account/updated",
+          params: { authMode: "chatgpt", planType: "plus" },
+        });
+      }
       if (
         scenario === "changed-again" ||
         (reads === 1 && (scenario === "late-login" || scenario === "changed-on-reread"))
