@@ -290,7 +290,7 @@ describe("direct provider context handoff", () => {
       },
     });
     const capture = expectDefined(createReadAudioReceiver(signal, true, true), "audio receiver");
-    const block = capture({ data: wav, mimeType: "audio/wav" });
+    const block = capture({ data: wav, mimeType: "audio/wav", path: "private.wav" });
     const context = {
       messages: [
         user(MAX_AUDIO_BYTES - wav.length),
@@ -308,6 +308,7 @@ describe("direct provider context handoff", () => {
     const { messages } = await materializeProviderContext({
       context,
       readAudioOwner: signal,
+      inputTransforms: [{ from: "private", to: "public" }],
       workspaceDir: "/workspace",
       supportsNativeAudio: true,
       sandbox: { root: "/workspace", bridge: sandboxBridge(readFile) },
@@ -317,7 +318,7 @@ describe("direct provider context handoff", () => {
       [text("(audio omitted: recording history limit reached)")],
       [audio],
       [block],
-      [text("Recording from tool result clip:"), audio],
+      [text('Recording from tool result clip ("public.wav"):'), audio],
     ]);
     expect(readFile).toHaveBeenCalledTimes(1);
   });
@@ -353,7 +354,6 @@ describe("direct provider context handoff", () => {
       isError: false,
       content: [capture({ data, mimeType: "audio/wav" })],
     });
-    const large = read(Buffer.alloc(MAX_AUDIO_BYTES));
     const project = (messages: Parameters<StreamFn>[1]["messages"]) =>
       materializeProviderContext({
         context: { messages },
@@ -362,10 +362,10 @@ describe("direct provider context handoff", () => {
         readAudioOwner: signal,
         sandbox: { root: "/workspace", bridge: sandboxBridge(async () => wav) },
       });
-    expect((await project([user, large])).messages.at(-1)).toMatchObject({
-      content: [{ text: expect.stringContaining("omitted") }],
-    });
+    await project([user]);
+    const large = read(Buffer.alloc(MAX_AUDIO_BYTES));
     const retry = await project([user, large, read(wav)]);
+    expect(JSON.stringify(retry.messages.slice(1))).toContain("Audio omitted");
     expect(retry.messages.at(-1)).toMatchObject({
       content: expect.arrayContaining([
         { type: "audio", mimeType: "audio/wav", data: wav.toString("base64") },

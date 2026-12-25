@@ -20,9 +20,12 @@ export function readAudioReply(
 export function createReadAudioStore(take: (marker: object) => Clip | undefined) {
   const clips = new WeakMap<object, Clip>();
   let remaining = MAX_AUDIO_BYTES;
-  let verify: (() => Promise<void>) | undefined;
+  let verify: ((signal?: AbortSignal) => Promise<void>) | undefined;
   return {
-    start(input: readonly CodexUserInput[], verifyDestination: () => Promise<void>) {
+    start(
+      input: readonly CodexUserInput[],
+      verifyDestination: (signal?: AbortSignal) => Promise<void>,
+    ) {
       verify = verifyDestination;
       remaining = MAX_AUDIO_BYTES;
       for (const part of input) {
@@ -56,7 +59,7 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
         if (!verify) {
           throw new Error("Recording destination unavailable");
         }
-        await verify();
+        await verify(frame?.signal);
       } catch (error) {
         const guidance =
           error instanceof AgentHarnessPreflightError && error.userMessage

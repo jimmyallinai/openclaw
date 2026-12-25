@@ -6,6 +6,7 @@ import {
 } from "@openclaw/ai/provider-types";
 import type { TextContent } from "@openclaw/llm-core";
 import { MAX_AUDIO_BYTES } from "@openclaw/media-core/constants";
+import { applyPluginTextReplacements } from "./plugin-text-transforms.js";
 import type { ReadToolOptions } from "./sessions/tools/read.js";
 
 type Clip = Parameters<NonNullable<ReadToolOptions["onReadAudio"]>>[0];
@@ -64,12 +65,12 @@ export function projectReadAudio(
   context: ProviderContext,
   owner: AbortSignal,
   budget: { remaining: number },
+  inputTransforms?: Parameters<typeof applyPluginTextReplacements>[1],
 ) {
   const attempt = attempts.get(owner);
   if (!attempt || owner.aborted) {
     return undefined;
   }
-  attempt.remaining = MAX_AUDIO_BYTES;
   let insertions: Map<number, ProviderMessage> | undefined;
   let content: (TextContent | AudioContent)[] = [];
   for (const [index, message] of context.messages.entries()) {
@@ -99,7 +100,6 @@ export function projectReadAudio(
           continue;
         }
         const bytes = clip.data.length;
-        attempt.remaining -= bytes;
         budget.remaining -= bytes;
         const audio: AudioContent = {
           type: "audio",
@@ -115,7 +115,7 @@ export function projectReadAudio(
         content.push(
           {
             type: "text",
-            text: `Recording from tool result ${message.toolCallId}${clip.path ? ` (${JSON.stringify(clip.path)})` : ""}:`,
+            text: `Recording from tool result ${message.toolCallId}${clip.path ? ` (${JSON.stringify(applyPluginTextReplacements(clip.path, inputTransforms))})` : ""}:`,
           },
           audio,
         );
@@ -133,5 +133,6 @@ export function projectReadAudio(
       content = [];
     }
   }
+  attempt.remaining = budget.remaining;
   return insertions;
 }

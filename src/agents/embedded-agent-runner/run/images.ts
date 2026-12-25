@@ -885,6 +885,7 @@ export async function materializeProviderContext(
   params: Omit<PromptMediaOptions, "provider" | "model" | "maxBytes"> & {
     context: Context;
     readAudioOwner?: AbortSignal;
+    inputTransforms?: Parameters<typeof projectReadAudio>[3];
   },
 ): Promise<ProviderContext> {
   const owner = params.supportsNativeAudio && params.readAudioOwner;
@@ -898,7 +899,7 @@ export async function materializeProviderContext(
     },
     owner
       ? (budget) => {
-          insertions = projectReadAudio(params.context, owner, budget);
+          insertions = projectReadAudio(params.context, owner, budget, params.inputTransforms);
         }
       : undefined,
   );

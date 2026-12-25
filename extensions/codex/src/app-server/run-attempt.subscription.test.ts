@@ -594,6 +594,7 @@ it.each([
   "read-owned-catalog-other",
   "read-owned-catalog-approved",
   "read-owned-selected-catalog-approved",
+  "read-owned-switched",
   "read-frame-limit",
   "read-switched",
   "ultrafast-read",
@@ -848,7 +849,7 @@ it.each([
   const turns = harness.requests.filter(({ method }) => method === "turn/start");
   if (localRead) {
     await run.waitForTurnAccepted();
-    if (ownedSwitch) {
+    if (ownedSwitch || scenario === "read-owned-switched") {
       await harness.notify({
         method: "account/updated",
         params: { authMode: "chatgpt", planType: "plus" },
@@ -896,7 +897,7 @@ it.each([
             {
               type: "inputText",
               text: expect.stringContaining(
-                scenario === "read-switched"
+                scenario.endsWith("switched")
                   ? "Check your Codex account"
                   : scenario === "ultrafast-read" || scenario.endsWith("-catalog-approved")
                     ? "Choose a model that accepts audio"

@@ -192,10 +192,11 @@ it("omits unverified recordings and counts submitted and parallel audio against 
   };
   const input = [{ type: "audio" as const, url: "data:audio/wav;base64,UklGRg==" }];
   store.start(input, async () => {});
-  store.start(
-    input,
-    vi.fn().mockRejectedValueOnce(new Error("account changed")).mockResolvedValue(undefined),
-  );
+  const verify = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("account changed"))
+    .mockResolvedValue(undefined);
+  store.start(input, verify);
   expect(await read(4)).toMatchObject({
     type: "inputText",
     text: expect.stringContaining("destination"),
@@ -212,6 +213,7 @@ it("omits unverified recordings and counts submitted and parallel audio against 
   const pending = read(4, limit, cancelled.signal);
   cancelled.abort();
   expect(await pending).toBeUndefined();
+  expect(verify).toHaveBeenLastCalledWith(cancelled.signal);
   expect(await read(4, limit)).toEqual(audio);
   const [first, second] = await Promise.all([read(16 * 1024 * 1024 - 8), read(1)]);
   expect(first?.type).toBe("inputAudio");
