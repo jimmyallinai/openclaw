@@ -1,3 +1,4 @@
+import { MAX_AUDIO_BYTES } from "@openclaw/media-core/constants";
 import { GATEWAY_OWNER_PROFILE_ID } from "../../../packages/gateway-protocol/src/schema/user-profile-constants.js";
 import type {
   PreparedSessionEntryWorkerRead,
@@ -620,28 +621,33 @@ type RecordingClip = Parameters<
 >[0];
 const recordingReaders = new WeakMap<
   AgentHarnessHostCapabilities,
-  (marker: object) => RecordingClip | undefined
+  { remaining: number; take: (marker: object) => RecordingClip | undefined }
 >();
 
 export function createHarnessRecordingReader(assertActive: () => void) {
   const clips = new WeakMap<object, RecordingClip>();
-  return {
-    capture: (clip: RecordingClip) => {
+  const reader = {
+    remaining: MAX_AUDIO_BYTES,
+    take(marker: object) {
       assertActive();
-      const marker = Object.freeze({
-        type: "text" as const,
-        text: `Audio file (${clip.mimeType}, ${clip.data.length} bytes)`,
-      });
-      clips.set(marker, clip);
-      return marker;
+      const clip = clips.get(marker);
+      clips.delete(marker);
+      return clip;
     },
+  };
+  const capture = (clip: RecordingClip) => {
+    assertActive();
+    const marker = Object.freeze({
+      type: "text" as const,
+      text: `Audio file (${clip.mimeType}, ${clip.data.length} bytes)`,
+    });
+    clips.set(marker, clip);
+    return marker;
+  };
+  return {
+    capture: Object.assign(capture, { remainingBytes: () => reader.remaining }),
     bind(host: AgentHarnessHostCapabilities) {
-      recordingReaders.set(host, (marker) => {
-        assertActive();
-        const clip = clips.get(marker);
-        clips.delete(marker);
-        return clip;
-      });
+      recordingReaders.set(host, reader);
     },
   };
 }

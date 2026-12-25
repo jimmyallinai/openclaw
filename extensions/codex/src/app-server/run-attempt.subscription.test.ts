@@ -737,7 +737,8 @@ it.each([
       }
       if (
         (scenario === "notified-after-write" && method === "turn/start") ||
-        (scenario === "ultrafast-invalidated" && method === "thread/start")
+        ((scenario === "ultrafast-invalidated" || scenario === "read-owned-switched") &&
+          method === "thread/start")
       ) {
         await harness.notify({
           method: "account/updated",
@@ -856,7 +857,7 @@ it.each([
   const turns = harness.requests.filter(({ method }) => method === "turn/start");
   if (localRead) {
     await run.waitForTurnAccepted();
-    if (ownedSwitch || scenario === "read-owned-switched") {
+    if (ownedSwitch) {
       await harness.notify({
         method: "account/updated",
         params: { authMode: "chatgpt", planType: "plus" },

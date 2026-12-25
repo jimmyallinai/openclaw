@@ -17,9 +17,11 @@ export function readAudioReply(
   return { success: true, contentItems: [...response.contentItems.slice(0, -1), item] };
 }
 
-export function createReadAudioStore(take: (marker: object) => Clip | undefined) {
+export function createReadAudioStore(reader: {
+  remaining: number;
+  take: (marker: object) => Clip | undefined;
+}) {
   const clips = new WeakMap<object, Clip>();
-  let remaining = MAX_AUDIO_BYTES;
   let verify: ((signal?: AbortSignal) => Promise<void>) | undefined;
   return {
     start(
@@ -27,10 +29,10 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
       verifyDestination: (signal?: AbortSignal) => Promise<void>,
     ) {
       verify = verifyDestination;
-      remaining = MAX_AUDIO_BYTES;
+      reader.remaining = MAX_AUDIO_BYTES;
       for (const part of input) {
         if (part.type === "audio") {
-          remaining -= estimateBase64DecodedBytes(part.url.slice(part.url.indexOf(",") + 1));
+          reader.remaining -= estimateBase64DecodedBytes(part.url.slice(part.url.indexOf(",") + 1));
         }
       }
     },
@@ -38,7 +40,7 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
       if (!marker) {
         return;
       }
-      const clip = take(marker);
+      const clip = reader.take(marker);
       if (clip) {
         clips.set(response, clip);
       }
@@ -73,7 +75,7 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
       if (frame?.signal?.aborted) {
         return undefined;
       }
-      if (clip.data.length > remaining) {
+      if (clip.data.length > reader.remaining) {
         return {
           type: "inputText" as const,
           text: "Audio omitted: recording limit reached. Read a shorter clip in a new turn.",
@@ -97,7 +99,7 @@ export function createReadAudioStore(take: (marker: object) => Clip | undefined)
         };
       }
       audio.audioUrl += clip.data.toString("base64");
-      remaining -= clip.data.length;
+      reader.remaining -= clip.data.length;
       return audio;
     },
   };

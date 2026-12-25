@@ -182,9 +182,11 @@ it.each<[string, string | undefined, string | undefined, string | undefined, boo
 );
 
 it("omits unverified recordings and counts submitted and parallel audio against one Codex turn", async () => {
-  const store = createReadAudioStore((marker) =>
-    Buffer.isBuffer(marker) ? { data: marker, mimeType: "audio/wav" } : undefined,
-  );
+  const store = createReadAudioStore({
+    remaining: 0,
+    take: (marker) =>
+      Buffer.isBuffer(marker) ? { data: marker, mimeType: "audio/wav" } : undefined,
+  });
   const read = (size: number, maxFrameBytes?: number, signal?: AbortSignal) => {
     const response = { success: true, contentItems: [] };
     store.accept(Buffer.alloc(size), response);

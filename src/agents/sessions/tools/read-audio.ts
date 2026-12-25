@@ -1,6 +1,9 @@
 import { classifyAttachmentBytes } from "@openclaw/media-core/attachment-classify";
 
 export async function classifyReadAttachment(buffer: Buffer) {
+  if (buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    return undefined;
+  }
   if (buffer.toString("latin1", 0, 3) === "ID3") {
     const version = buffer[3] ?? 0;
     if (
@@ -39,6 +42,13 @@ function hasWaveData(buffer: Buffer) {
     }
     if (chunk === "fmt " && size >= 16) {
       blockAlign = buffer.readUInt16LE(offset + 20);
+      if (buffer.readUInt16LE(offset + 8) === 1) {
+        const channels = buffer.readUInt16LE(offset + 10);
+        const bits = buffer.readUInt16LE(offset + 22);
+        if (blockAlign !== channels * Math.ceil(bits / 8)) {
+          return false;
+        }
+      }
     }
     if (chunk === "data") {
       return blockAlign > 0 && size >= blockAlign;

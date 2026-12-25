@@ -231,11 +231,11 @@ export interface ReadToolOptions {
   maxBytes?: number;
   modelBudget?: ToolResultBudget;
   modelHasVision?: boolean;
-  onReadAudio?: (clip: {
+  onReadAudio?: ((clip: {
     data: Buffer;
     mimeType: "audio/wav" | "audio/mpeg";
     path?: string;
-  }) => TextContent;
+  }) => TextContent) & { remainingBytes?: () => number };
 }
 
 type ReadRenderArgs = {
@@ -539,7 +539,9 @@ function createReadToolDefinitionInternal(
                                 ? undefined
                                 : normalizePositiveLimit(limit, DEFAULT_MAX_LINES),
                             maxChars: Math.min(DEFAULT_MAX_BYTES, maxBytes) + 2,
-                            readAudio: Boolean(options?.onReadAudio),
+                            audioLimit: options?.onReadAudio
+                              ? (options.onReadAudio.remainingBytes?.() ?? MAX_AUDIO_BYTES)
+                              : undefined,
                             verifySource: capture !== undefined,
                           },
                           signal,
@@ -600,10 +602,13 @@ function createReadToolDefinitionInternal(
                   type: "text",
                   text: "Audio omitted: enable Settings → Labs → Audio recordings and choose a model with audio input, or attach the file directly.",
                 };
-              } else if (audioTooLarge || buffer.length > MAX_AUDIO_BYTES) {
+              } else if (
+                audioTooLarge ||
+                buffer.length > (options.onReadAudio.remainingBytes?.() ?? MAX_AUDIO_BYTES)
+              ) {
                 block = {
                   type: "text",
-                  text: "Audio omitted: the file exceeds the 16 MiB audio limit. Read a shorter clip.",
+                  text: "Audio omitted: not enough of the 16 MiB turn allowance remains. Read a shorter clip.",
                 };
               } else if (
                 !isNativeAudioMime(attachment.mime) ||

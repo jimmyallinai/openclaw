@@ -214,6 +214,10 @@ console.log("headless-read-ok");`,
         "524946463200000057415645666d74201000000001000100401f0000803e00000200100066616374040000000100000064617461010000000000",
         "hex",
       ),
+      Buffer.from(
+        "524946462600000057415645666d74201000000001000200401f0000007d00000100100064617461020000000000",
+        "hex",
+      ),
       Buffer.from("Creative Voice File\x1a\x1a\x00"),
       Buffer.from("Extended Module: track\x00"),
       streaming,
@@ -245,10 +249,11 @@ console.log("headless-read-ok");`,
     "caffeine",
     "fLaC files",
     "FORM data",
+    "\ufeffFORM data",
     "MAC address",
     "RIFF abcWAVE is a file format.",
   ])("reads %s prose as text", async (text) => {
-    await expectReadText(memoryRead(text), { path: "clip.mp3" }, text);
+    await expectReadText(memoryRead(text), { path: "clip.mp3" }, text.replace(/^\uFEFF/u, ""));
   });
 
   it("reads managed inbound media refs as image files", async () => {

@@ -41,7 +41,7 @@ export function createReadAudioReceiver(
     remaining: MAX_AUDIO_BYTES,
   };
   attempts.set(owner, attempt);
-  return (clip) => {
+  const capture = (clip: Clip): TextContent => {
     owner.throwIfAborted();
     if (clip.data.length > attempt.remaining) {
       return {
@@ -59,6 +59,7 @@ export function createReadAudioReceiver(
     attempt.clips.set(marker, clip);
     return block;
   };
+  return Object.assign(capture, { remainingBytes: () => attempt.remaining });
 }
 
 export function projectReadAudio(

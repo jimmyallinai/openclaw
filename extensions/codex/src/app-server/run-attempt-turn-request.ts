@@ -51,6 +51,7 @@ import { readCodexRateLimitsRevision } from "./rate-limit-cache.js";
 import {
   assertCodexRecordingLogin,
   codexRecordingRefusal,
+  resolveCodexRecordingIdentity,
   verifyCodexRecordingAccount,
 } from "./recording-account.js";
 import type { CodexAppServerScopedRequest } from "./request.js";
@@ -272,8 +273,12 @@ export async function prepareCodexAttemptTurnRequest(
     if (hasAudio && params.recordingAccount) {
       assertCodexRecordingLogin(turnClient, params.recordingAccount);
     }
+    const usesAudio = hasAudio || Boolean(toolBridge.readAudio);
+    const recordingIdentity = usesAudio
+      ? resolveCodexRecordingIdentity(turnClient, connection.startupPreparedAuth)
+      : undefined;
     const sharedRecordingAccount =
-      (hasAudio || Boolean(toolBridge.readAudio)) &&
+      usesAudio &&
       !ownsCodexAppServerProcess(turnAppServer.start) &&
       Boolean(connection.startupPreparedAuth || connection.startupClientAuthProfileId);
     const verifyRecording = hasAudio && sharedRecordingAccount;
@@ -299,7 +304,7 @@ export async function prepareCodexAttemptTurnRequest(
     const verifyAccount = (signal = runAbortController.signal) =>
       verifyCodexRecordingAccount({
         client: turnClient,
-        preparedAuth: connection.startupPreparedAuth,
+        expected: recordingIdentity,
         readAccount: () => readAccount(signal),
       });
     if (selected || verifyRecording || (hasAudio && publishedCatalog)) {
@@ -578,13 +583,10 @@ export async function prepareCodexAttemptTurnRequest(
           checkDestination(recordingModel, accountKey);
         }
       };
-      const recordingRevision = toolBridge.readAudio && turnClient.getModelCatalogRevision();
       toolBridge.readAudio?.start(turnStartParams.input, async (signal) => {
         assertTurnCurrent();
         const verified =
-          sharedRecordingAccount || recordingRevision !== turnClient.getModelCatalogRevision()
-            ? await verifyAccount(signal)
-            : undefined;
+          sharedRecordingAccount || recordingIdentity ? await verifyAccount(signal) : undefined;
         const destination =
           verified?.account ??
           (account || readCodexAccessProgramCatalog(turnClient)
@@ -593,11 +595,6 @@ export async function prepareCodexAttemptTurnRequest(
         const key = keyForAccount(destination);
         const selection = verified ? await resolveRecordingModel(key, signal) : recordingModel;
         assertTurnCurrent();
-        if (!verified && recordingRevision !== turnClient.getModelCatalogRevision()) {
-          throw codexRecordingRefusal(
-            "The recording destination changed. Check your Codex account and retry.",
-          );
-        }
         verified?.assertCurrent();
         checkDestination(selection, key);
       });

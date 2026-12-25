@@ -26,19 +26,26 @@ export function assertCodexRecordingLogin(client: CodexAppServerClient, expected
   }
 }
 
-export async function verifyCodexRecordingAccount(params: {
-  client: CodexAppServerClient;
-  preparedAuth?: CodexAppServerPreparedAuth;
-  readAccount: () => Promise<CodexGetAccountResponse | undefined>;
-}) {
-  const { client, preparedAuth, readAccount } = params;
+export function resolveCodexRecordingIdentity(
+  client: CodexAppServerClient,
+  preparedAuth?: CodexAppServerPreparedAuth,
+) {
   const login = preparedAuth?.kind === "profile" ? preparedAuth.snapshot?.loginParams : undefined;
   const expected = !preparedAuth
     ? readCodexAppServerAuthHandoff(client)
     : login?.type === "chatgptAuthTokens"
       ? resolveCodexChatgptLoginIdentity(login)
       : undefined;
-  if (!expected?.chatgptUserId || !expected.chatgptAccountId) {
+  return expected?.chatgptUserId && expected.chatgptAccountId ? expected : undefined;
+}
+
+export async function verifyCodexRecordingAccount(params: {
+  client: CodexAppServerClient;
+  expected: ReturnType<typeof resolveCodexRecordingIdentity>;
+  readAccount: () => Promise<CodexGetAccountResponse | undefined>;
+}) {
+  const { client, expected, readAccount } = params;
+  if (!expected) {
     throw codexRecordingRefusal(
       "The recording destination cannot be verified on this shared Codex server. Use a local Codex process or select a verifiable ChatGPT account.",
     );
