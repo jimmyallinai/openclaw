@@ -34,6 +34,7 @@ function hasWaveData(buffer: Buffer) {
     return false;
   }
   let blockAlign = 0;
+  let pcm = false;
   for (let offset = 12; offset + 8 <= end;) {
     const size = buffer.readUInt32LE(offset + 4);
     const chunk = buffer.toString("latin1", offset, offset + 4);
@@ -42,7 +43,8 @@ function hasWaveData(buffer: Buffer) {
     }
     if (chunk === "fmt " && size >= 16) {
       blockAlign = buffer.readUInt16LE(offset + 20);
-      if (buffer.readUInt16LE(offset + 8) === 1) {
+      pcm = buffer.readUInt16LE(offset + 8) === 1;
+      if (pcm) {
         const channels = buffer.readUInt16LE(offset + 10);
         const bits = buffer.readUInt16LE(offset + 22);
         if (blockAlign !== channels * Math.ceil(bits / 8)) {
@@ -51,7 +53,7 @@ function hasWaveData(buffer: Buffer) {
       }
     }
     if (chunk === "data") {
-      return blockAlign > 0 && size >= blockAlign;
+      return blockAlign > 0 && size >= blockAlign && (!pcm || size % blockAlign === 0);
     }
     offset += 8 + size + (size & 1);
   }
